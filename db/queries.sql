@@ -20,11 +20,11 @@ SELECT
 FROM Track
 WHERE (
 	sqlc.arg('filter') = ''
-	OR title LIKE '%' || sqlc.arg('filter') || '%'
-	OR artist LIKE '%' || sqlc.arg('filter') || '%'
-	OR album LIKE '%' || sqlc.arg('filter') || '%'
-	OR filename LIKE '%' || sqlc.arg('filter') || '%'
-	OR comment LIKE '%' || sqlc.arg('filter') || '%'
+	OR instr(lower(title), lower(sqlc.arg('filter'))) > 0
+	OR instr(lower(artist), lower(sqlc.arg('filter'))) > 0
+	OR instr(lower(album), lower(sqlc.arg('filter'))) > 0
+	OR instr(lower(filename), lower(sqlc.arg('filter'))) > 0
+	OR instr(lower(comment), lower(sqlc.arg('filter'))) > 0
 )
 ORDER BY artist, title;
 

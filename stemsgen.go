@@ -115,7 +115,10 @@ func (j *StemsGenJob) Cancel(server string) {
 	}
 	j.canceled = true
 	close(j.cancel)
-	if id := j.jobID; id != "" {
+	j.mu.Lock()
+	id := j.jobID
+	j.mu.Unlock()
+	if id != "" {
 		go func() {
 			req, err := http.NewRequest(http.MethodPost, server+"/api/jobs/"+id+"/cancel", nil)
 			if err == nil {

@@ -17,3 +17,6 @@ stems_key
 assets/icon.png
 assets/icon.icns
 *.app
+
+# macOS
+.DS_Store

@@ -42,6 +42,7 @@ func TestTagsFormFieldsFit(t *testing.T) {
 	}
 
 	a := NewApp(dbPath)
+	defer a.Close()
 
 	port, err := drive.FreePort()
 	if err != nil {

@@ -83,8 +83,12 @@ func (t *DedupTool) startScan(a *App) {
 	}
 	t.running = true
 	t.scanDone = false
+	// Snapshot the library handle and the track list: a concurrent Refresh
+	// (which closes the handle) or deleteSelected (which replaces the list)
+	// must not race the scan.
+	lib, tracks := a.lib, a.Tracks
 	go func() {
-		groups, total := t.scanSync(a)
+		groups, total := t.scanSync(lib, tracks)
 		WithFrameLock(func() {
 			t.running = false
 			t.scanDone = true
@@ -98,7 +102,7 @@ func (t *DedupTool) startScan(a *App) {
 // scanSync resolves every track's audio path and builds two kinds of
 // duplicate groups: entries that share the same file on disk, and songs
 // with the same artist & title tags that live in different files.
-func (t *DedupTool) scanSync(a *App) ([]dupGroup, int) {
+func (t *DedupTool) scanSync(lib *Library, tracks []TrackRecord) ([]dupGroup, int) {
 	byPath := map[string][]dupEntry{}
 	var pathOrder []string
 	missing := map[string]bool{}
@@ -106,7 +110,7 @@ func (t *DedupTool) scanSync(a *App) ([]dupGroup, int) {
 	byTags := map[string][]dupEntry{}
 	var tagOrder []string
 
-	for i, rec := range a.Tracks {
+	for i, rec := range tracks {
 		if i%500 == 0 {
 			WithFrameLock(func() {
 				t.done = i
@@ -115,7 +119,7 @@ func (t *DedupTool) scanSync(a *App) ([]dupGroup, int) {
 		if rec.Path == "" {
 			continue
 		}
-		path := canonicalPath(a.lib.ResolveMedia(rec.Path))
+		path := canonicalPath(lib.ResolveMedia(rec.Path))
 		isMissing := false
 		if st, err := os.Stat(path); err != nil || st.IsDir() {
 			missing[path] = true
@@ -171,7 +175,7 @@ func (t *DedupTool) scanSync(a *App) ([]dupGroup, int) {
 		reps[0].keep = true
 		groups = append(groups, dupGroup{byTags: true, entries: reps})
 	}
-	return groups, len(a.Tracks)
+	return groups, len(tracks)
 }
 
 // tagDupKey normalizes an artist/title pair into a same-song key: both must

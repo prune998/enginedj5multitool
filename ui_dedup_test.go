@@ -52,7 +52,7 @@ func TestDedupGroupsVolumeAliasPath(t *testing.T) {
 	a := NewApp(dbPath)
 	defer a.Close() // release the DB handle (Windows file locks)
 	tool := a.Tools[4].(*DedupTool)
-	groups, _ := tool.scanSync(a)
+	groups, _ := tool.scanSync(a.lib, a.Tracks)
 	if len(groups) != 1 {
 		t.Fatalf("groups = %d, want 1 (the two paths are the same file)", len(groups))
 	}
@@ -91,7 +91,7 @@ func TestDedupFindsSameFile(t *testing.T) {
 	defer a.Close() // release the DB handle (Windows file locks)
 	tool := a.Tools[4].(*DedupTool)
 
-	groups, total := tool.scanSync(a)
+	groups, total := tool.scanSync(a.lib, a.Tracks)
 	if total != 2 {
 		t.Fatalf("scanned %d tracks, want 2", total)
 	}
@@ -165,7 +165,7 @@ func TestDedupMissingSharedFile(t *testing.T) {
 	a := NewApp(dbPath)
 	defer a.Close() // release the DB handle (Windows file locks)
 	tool := a.Tools[4].(*DedupTool)
-	groups, _ := tool.scanSync(a)
+	groups, _ := tool.scanSync(a.lib, a.Tracks)
 	if len(groups) != 1 {
 		t.Fatalf("groups = %d, want 1", len(groups))
 	}
@@ -233,7 +233,7 @@ func TestDedupGroupsSameTagsDifferentFiles(t *testing.T) {
 	a := NewApp(dbPath)
 	defer a.Close() // release the DB handle (Windows file locks)
 	tool := a.Tools[4].(*DedupTool)
-	groups, _ := tool.scanSync(a)
+	groups, _ := tool.scanSync(a.lib, a.Tracks)
 
 	if len(groups) != 1 {
 		t.Fatalf("groups = %d, want 1 same-tags group", len(groups))
@@ -313,7 +313,7 @@ func TestDedupSameFileAndSameTags(t *testing.T) {
 	a := NewApp(dbPath)
 	defer a.Close() // release the DB handle (Windows file locks)
 	tool := a.Tools[4].(*DedupTool)
-	groups, _ := tool.scanSync(a)
+	groups, _ := tool.scanSync(a.lib, a.Tracks)
 
 	if len(groups) != 1 {
 		t.Fatalf("groups = %d, want only the file-duplicate group", len(groups))
@@ -367,7 +367,7 @@ func TestDedupSameTagsAcrossFiles(t *testing.T) {
 		t.Fatalf("session tracks = %d, want 3", a.TrackCount)
 	}
 	tool := a.Tools[4].(*DedupTool)
-	groups, _ := tool.scanSync(a)
+	groups, _ := tool.scanSync(a.lib, a.Tracks)
 
 	var fileG, tagsG *dupGroup
 	for i := range groups {

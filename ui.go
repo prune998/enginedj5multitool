@@ -94,7 +94,7 @@ type App struct {
 	// lives in the MP3 Tags pane), the per-stem filter toggles (persisted
 	// across tracks), and the running stems generation job.
 	stemsSet         map[int64]bool
-	stemsScanDone    chan struct{}
+	stemsScanDone    []chan struct{}
 	stemsPlayer      *AudioPlayer
 	stemsPlayerTrack int64
 	stemsOn          [4]bool // stem filter state (bit i = stem i in the mix)
@@ -138,10 +138,7 @@ func (a *App) SelectedTrack() (TrackRecord, bool) {
 // which refuses to delete files that are still open. It also waits for the
 // background stems scan so nothing outlives the test.
 func (a *App) Close() {
-	if a.stemsScanDone != nil {
-		<-a.stemsScanDone
-		a.stemsScanDone = nil
-	}
+	a.waitStemsScans()
 	if a.lib != nil {
 		a.lib.Close()
 		a.lib = nil
@@ -162,6 +159,11 @@ func (a *App) Refresh() {
 	}
 	if err != nil {
 		a.lib = nil
+		// Drop the stale list too: the browser would otherwise keep
+		// rendering rows whose tool panes then dereference the nil lib.
+		a.Tracks = nil
+		a.TrackCount = 0
+		a.Selected = 0
 		a.LibErrStr = err.Error()
 		return
 	}
@@ -699,13 +701,13 @@ func runUI(lc LoadedConfig, snapshotPath string, filter string) {
 func seedSnapshotTools(a *App) {
 	if rt, ok := a.Tools[a.ActiveTool].(*RelinkTool); ok && a.MusicRoot != "" {
 		rt.root = a.MusicRoot
-		rep, missingList := rt.scanSync(a)
+		rep, missingList := rt.scanSync(a.lib, a.Tracks, strings.TrimSpace(rt.root))
 		rt.scanned = true
 		rt.missingList = missingList
 		rt.report = rep
 	}
 	if dt, ok := a.Tools[a.ActiveTool].(*DedupTool); ok {
-		groups, total := dt.scanSync(a)
+		groups, total := dt.scanSync(a.lib, a.Tracks)
 		dt.scanDone = true
 		dt.groups = groups
 		dt.total = total

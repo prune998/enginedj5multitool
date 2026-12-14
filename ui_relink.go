@@ -192,8 +192,11 @@ func (t *RelinkTool) startScan(a *App) {
 	}
 	t.running = true
 	t.report = nil
+	// Snapshot the library handle, the track list and the root folder: a
+	// concurrent Refresh or a root-field edit must not race the scan.
+	lib, tracks, root := a.lib, a.Tracks, strings.TrimSpace(t.root)
 	go func() {
-		rep, missingList := t.scanSync(a)
+		rep, missingList := t.scanSync(lib, tracks, root)
 		WithFrameLock(func() {
 			t.running = false
 			t.scanned = true
@@ -259,9 +262,9 @@ func (t *RelinkTool) startRelink(a *App) {
 	}
 	t.running = true
 	t.report = nil
-	missing := t.missingList
+	lib, total, missing := a.lib, len(a.Tracks), t.missingList
 	go func() {
-		rep := t.relinkSync(a, missing)
+		rep := t.relinkSync(lib, total, missing)
 		WithFrameLock(func() {
 			t.running = false
 			t.scanned = false // next click re-scans to confirm
@@ -328,10 +331,11 @@ func scoreFile(e fileEntry, rec TrackRecord) int {
 }
 
 // scanSync is stage 1: discover the tracks with missing files and, when a
-// root folder is given, search it and propose a new path per track (checked
-// by default).
-func (t *RelinkTool) scanSync(a *App) (*relinkReport, []missingTrack) {
-	rep := &relinkReport{scan: true, total: len(a.Tracks)}
+// valid root folder is given, search it and propose a new path per track
+// (checked by default). The library handle, track list and root are captured
+// by the caller so the scan never races a Refresh or a root-field edit.
+func (t *RelinkTool) scanSync(lib *Library, tracks []TrackRecord, root string) (*relinkReport, []missingTrack) {
+	rep := &relinkReport{scan: true, total: len(tracks)}
 	setProgress := func(phase string, done, total int) {
 		WithFrameLock(func() {
 			t.phase, t.done, t.total = phase, done, total
@@ -341,12 +345,12 @@ func (t *RelinkTool) scanSync(a *App) (*relinkReport, []missingTrack) {
 
 	// Discover missing audio files.
 	var missing []missingTrack
-	for i, rec := range a.Tracks {
-		setProgress("scan", i, len(a.Tracks))
+	for i, rec := range tracks {
+		setProgress("scan", i, len(tracks))
 		if rec.Path == "" {
 			continue
 		}
-		path := a.lib.ResolveMedia(rec.Path)
+		path := lib.ResolveMedia(rec.Path)
 		if st, err := os.Stat(path); err == nil && !st.IsDir() {
 			rep.found++
 			continue
@@ -360,7 +364,6 @@ func (t *RelinkTool) scanSync(a *App) (*relinkReport, []missingTrack) {
 
 	// Index the root folder (when a valid one is given) and propose a new
 	// path per missing track.
-	root := strings.TrimSpace(t.root)
 	rootOK := false
 	var index []fileEntry
 	if root == "" {
@@ -438,9 +441,11 @@ func (t *RelinkTool) scanSync(a *App) (*relinkReport, []missingTrack) {
 	return rep, missing
 }
 
-// relinkSync applies the checked proposals.
-func (t *RelinkTool) relinkSync(a *App, missing []missingTrack) *relinkReport {
-	rep := &relinkReport{total: len(a.Tracks), missing: len(missing)}
+// relinkSync applies the checked proposals. The library handle and the
+// session track count are captured by the caller so the run never races a
+// Refresh.
+func (t *RelinkTool) relinkSync(lib *Library, total int, missing []missingTrack) *relinkReport {
+	rep := &relinkReport{total: total, missing: len(missing)}
 	setProgress := func(phase string, done, total int) {
 		WithFrameLock(func() {
 			t.phase, t.done, t.total = phase, done, total
@@ -465,7 +470,7 @@ func (t *RelinkTool) relinkSync(a *App, missing []missingTrack) *relinkReport {
 			})
 			continue
 		}
-		if err := a.lib.SetTrackPath(m.rec.ID, canonicalPath(m.propose.path)); err != nil {
+		if err := lib.SetTrackPath(m.rec.ID, canonicalPath(m.propose.path)); err != nil {
 			rep.failed++
 			rep.lines = append(rep.lines, reportLine{
 				text:  fmt.Sprintf("#%d: DB update failed: %v", m.rec.ID, err),

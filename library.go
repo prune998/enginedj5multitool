@@ -84,8 +84,10 @@ func (l *Library) TrackMetadata(id int64) (MediaTags, error) {
 	return t, nil
 }
 
-// Tracks returns all tracks matching the filter (substring on title, artist,
-// album, filename). Empty filter returns everything.
+// Tracks returns all tracks matching the filter (case-insensitive substring
+// on title, artist, album, filename). Empty filter returns everything. The
+// query uses instr(lower(...)) so filter text matches literally — a % or _
+// in the filter is not a wildcard.
 func (l *Library) Tracks(filter string) ([]TrackRecord, error) {
 	return l.q.ListTracks(context.Background(), strings.TrimSpace(filter))
 }
