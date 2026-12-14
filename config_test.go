@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -118,6 +119,9 @@ func TestConfigDirEnvOverride(t *testing.T) {
 // token and stems key — is owner-only: new files are created 0600 and an
 // existing world-readable file is tightened on the next save.
 func TestConfigFilePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX permission bits are not enforced on Windows")
+	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 	if err := os.WriteFile(path, []byte("theme: auto\n"), 0o644); err != nil {
