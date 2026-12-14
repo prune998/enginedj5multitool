@@ -77,11 +77,11 @@ SELECT
 FROM Track
 WHERE (
 	?1 = ''
-	OR title LIKE '%' || ?1 || '%'
-	OR artist LIKE '%' || ?1 || '%'
-	OR album LIKE '%' || ?1 || '%'
-	OR filename LIKE '%' || ?1 || '%'
-	OR comment LIKE '%' || ?1 || '%'
+	OR instr(lower(title), lower(?1)) > 0
+	OR instr(lower(artist), lower(?1)) > 0
+	OR instr(lower(album), lower(?1)) > 0
+	OR instr(lower(filename), lower(?1)) > 0
+	OR instr(lower(comment), lower(?1)) > 0
 )
 ORDER BY artist, title
 `

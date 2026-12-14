@@ -787,7 +787,7 @@ func TestWAVReadOnlyPanel(t *testing.T) {
 	defer a.Close()
 	a.lib.EngineLibrary = lib.EngineLibrary
 	a.buildStemsSet()
-	<-a.stemsScanDone
+	a.waitStemsScans()
 	a.Selected = 1
 	for i, tool := range a.Tools {
 		if tool.Name() == "MP3 Tags" {
@@ -858,7 +858,7 @@ func TestStemsIconOpensPanel(t *testing.T) {
 	defer a.Close()
 	a.lib.EngineLibrary = lib.EngineLibrary
 	a.buildStemsSet()
-	<-a.stemsScanDone
+	a.waitStemsScans()
 	if !a.stemsSet[1] {
 		t.Fatal("stems set missing track 1")
 	}

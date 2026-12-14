@@ -431,6 +431,10 @@ func TestTracksFilterMatchesComment(t *testing.T) {
 	if tracks, _ := a.lib.Tracks("#nosuchtag"); len(tracks) != 0 {
 		t.Errorf("filter #nosuchtag returned %d tracks, want 0", len(tracks))
 	}
+	// LIKE wildcards in the filter match literally, not as wildcards.
+	if tracks, _ := a.lib.Tracks("%"); len(tracks) != 0 {
+		t.Errorf("filter %q returned %d tracks, want 0 (wildcards must match literally)", "%", len(tracks))
+	}
 	// Empty filter → everything.
 	if tracks, _ := a.lib.Tracks(""); len(tracks) != 2 {
 		t.Errorf("empty filter returned %d tracks, want 2", len(tracks))

@@ -153,6 +153,9 @@ func readWAVStereo(path string) ([]float32, int, error) {
 		return nil, 0, fmt.Errorf("%s: unsupported WAV", filepath.Base(path))
 	}
 	frame := channels * bits / 8
+	if frame == 0 { // e.g. a malformed mono 4-bit file: no whole frame fits
+		return nil, 0, fmt.Errorf("%s: unsupported WAV", filepath.Base(path))
+	}
 	n := len(pcm) / frame
 	out := make([]float32, 0, n*2)
 	for i := 0; i < n; i++ {

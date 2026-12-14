@@ -131,6 +131,8 @@ func defaultEngineLibrary() string {
 }
 
 // SaveConfigFile writes the config as YAML, creating the directory if needed.
+// The file holds secrets (Discogs token, stems key), so it is written 0600 —
+// and an existing file is tightened to 0600 as well.
 func SaveConfigFile(path string, cfg Config) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -145,5 +147,8 @@ func SaveConfigFile(path string, cfg Config) error {
 	if err := enc.Close(); err != nil {
 		return err
 	}
-	return os.WriteFile(path, buf.Bytes(), 0o644)
+	if err := os.WriteFile(path, buf.Bytes(), 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600) // WriteFile keeps an existing file's mode
 }

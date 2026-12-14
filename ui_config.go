@@ -195,6 +195,7 @@ func (t *ConfigTool) Save(a *App) {
 	// Apply the saved values to the running session.
 	a.DBPath = t.draft.Library
 	a.MusicRoot = t.draft.MusicRoot
+	a.EngineLibrary = t.draft.EngineLibrary
 	a.Theme = t.draft.Theme
 	if t.draft.BrowserWidth > 0 {
 		a.splitW = t.draft.BrowserWidth

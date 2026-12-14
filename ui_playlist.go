@@ -286,8 +286,11 @@ func (t *PlaylistCreatorTool) create(a *App) {
 	name := strings.TrimSpace(t.name)
 	t.status, t.statusIsOk = fmt.Sprintf("Creating %q with %d tracks…", name, len(ids)), true
 	RequestNextFrame()
+	// Capture the library handle and the destination: a concurrent Refresh
+	// (which closes the handle) or destination pick must not race the job.
+	lib, parent := a.lib, t.selParent
 	go func() {
-		id, err := a.lib.CreatePlaylist(name, t.selParent, ids)
+		id, err := lib.CreatePlaylist(name, parent, ids)
 		WithFrameLock(func() {
 			t.creating = false
 			if err != nil {
@@ -303,7 +306,7 @@ func (t *PlaylistCreatorTool) create(a *App) {
 			t.statusIsOk = true
 
 			// Refresh the tree so the new playlist appears in the picker.
-			if tree, err := a.lib.PlaylistTree(); err == nil {
+			if tree, err := lib.PlaylistTree(); err == nil {
 				t.tree = tree
 				t.selParent = id
 				t.parentName = t.nodeNameByID(tree, id)
@@ -326,7 +329,9 @@ func (t *PlaylistCreatorTool) pathOfByID(tree []*PlaylistNode, id int64) []strin
 	}
 	walk(tree)
 	var chain []string
-	for node := byID[id]; node != nil; {
+	seen := map[int64]bool{} // a cyclic ParentID in the DB must not loop forever
+	for node := byID[id]; node != nil && !seen[node.ID]; {
+		seen[node.ID] = true
 		chain = append([]string{node.Title}, chain...)
 		node = byID[node.ParentID]
 	}

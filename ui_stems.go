@@ -294,7 +294,7 @@ func stemsDuration(sec float64) string {
 // buildStemsSet scans the library for tracks with stems. Called
 // synchronously from Refresh: the a.lib check and capture happen on the
 // caller's goroutine, and only the scan (a few thousand stat calls) runs
-// in the background. Close waits for the scan via stemsScanDone, so no
+// in the background. Close waits for every scan via waitStemsScans, so no
 // goroutine ever touches the library handle after Close.
 func (a *App) buildStemsSet() {
 	if a.lib == nil || !a.lib.StemsAvailable() {
@@ -302,7 +302,7 @@ func (a *App) buildStemsSet() {
 	}
 	lib, tracks := a.lib, a.Tracks
 	done := make(chan struct{})
-	a.stemsScanDone = done
+	a.stemsScanDone = append(a.stemsScanDone, done)
 	go func() {
 		defer close(done)
 		set := map[int64]bool{}
@@ -314,6 +314,14 @@ func (a *App) buildStemsSet() {
 		WithFrameLock(func() { a.stemsSet = set })
 		RequestNextFrame()
 	}()
+}
+
+// waitStemsScans blocks until every background stems scan has finished.
+func (a *App) waitStemsScans() {
+	for _, ch := range a.stemsScanDone {
+		<-ch
+	}
+	a.stemsScanDone = nil
 }
 
 // stemsColumn is the browser column with the stem icon (clickable when the

@@ -132,10 +132,10 @@ func TestRelinkFindsMovedFile(t *testing.T) {
 	defer a.Close()                  // release the DB handle (Windows file locks)
 	tool := a.Tools[3].(*RelinkTool) // Stage 1: the scan proposes a new path for track 5 and marks track 7 as
 	// no-match.
-	rep, missing := tool.scanSync(a)
+	rep, missing := tool.scanSync(a.lib, a.Tracks, tool.root)
 	// Point the search at the folder containing the moved file and re-scan.
 	tool.root = filepath.Dir(newDir)
-	rep, missing = tool.scanSync(a)
+	rep, missing = tool.scanSync(a.lib, a.Tracks, tool.root)
 	tool.missingList = missing // the real flow retains this in startScan
 	if rep.found != 0 || rep.missing != 2 || len(missing) != 2 {
 		t.Fatalf("scan: found=%d missing=%d list=%d, want 0/2/2", rep.found, rep.missing, len(missing))
@@ -157,7 +157,7 @@ func TestRelinkFindsMovedFile(t *testing.T) {
 
 	// Unchecked proposals are skipped.
 	p5.selected = false
-	rep2 := tool.relinkSync(a, missing)
+	rep2 := tool.relinkSync(a.lib, len(a.Tracks), missing)
 	if rep2.relinked != 0 || rep2.skipped != 1 || rep2.failed != 0 {
 		t.Fatalf("relink with unchecked proposal: relinked=%d skipped=%d failed=%d, want 0/1/0",
 			rep2.relinked, rep2.skipped, rep2.failed)
@@ -165,7 +165,7 @@ func TestRelinkFindsMovedFile(t *testing.T) {
 
 	// Checked proposal → relinked, DB points at the new file.
 	p5.selected = true
-	rep3 := tool.relinkSync(a, missing)
+	rep3 := tool.relinkSync(a.lib, len(a.Tracks), missing)
 	if rep3.relinked != 1 || rep3.failed != 0 {
 		t.Fatalf("relink run: %+v", rep3)
 	}
